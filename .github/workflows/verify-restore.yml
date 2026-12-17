@@ -1,0 +1,43 @@
+name: V1 backup restore
+on: push
+permissions:
+  contents: read
+jobs:
+  restore:
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        node: [24, 26]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: b3f36bac04ef6d3a2fc4f31fa7eddc2937bf832a
+          path: candidate
+          persist-credentials: false
+      - uses: actions/checkout@v7
+        with:
+          repository: AxiuCN/miao-plugin
+          ref: 2f17aa1717bde28f4bbe1fc60938b4a92f5ee8d5
+          path: miao
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /package.json
+            /components/Data.js
+            /tools/path.js
+            /config/system/help_system.js
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ matrix.node }}
+          package-manager-cache: false
+      - run: npm install --ignore-scripts --no-save --no-audit --no-fund lodash@4 moment@2 yaml@2 acorn@^8.15.0
+      - name: Restore with the local fixture
+        run: node --test candidate/test/services/miaoBackup.test.js
+      - name: Restore with miao Data.js
+        env:
+          REAL_MIAO: ${{ github.workspace }}/miao
+        run: node --test candidate/test/services/miaoBackup.test.js
+
